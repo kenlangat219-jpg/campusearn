@@ -148,19 +148,18 @@ async function createServer() {
   );
 
   // Public Paystack configuration status (never leaks secret key)
-  app.get('/api/paystack/config', (_req, res) => {
+  app.get(['/api/paystack-config', '/api/paystack/config'], (_req, res) => {
     const publicKey = getPaystackPublicKey();
     const secretKey = getPaystackSecretKey();
-    const configured = Boolean(publicKey && secretKey);
+    const configured = Boolean(secretKey);
     const mode = !configured
       ? 'unconfigured'
-      : publicKey.startsWith('pk_live_')
+      : secretKey.startsWith('sk_live_') || publicKey.startsWith('pk_live_')
         ? 'live'
         : 'test';
 
     res.json({
       configured,
-      publicKey,
       mode,
       channels: ['mobile_money', 'card', 'bank'],
       currency: 'KES',
@@ -168,12 +167,12 @@ async function createServer() {
   });
 
   // Initialize Paystack transaction (/transaction/initialize)
-  app.post('/api/paystack/initialize', requireAuth, async (req: AuthedRequest, res: Response) => {
+  app.post(['/api/paystack-initialize', '/api/paystack/initialize'], requireAuth, async (req: AuthedRequest, res: Response) => {
     const secretKey = getPaystackSecretKey();
     const publicKey = getPaystackPublicKey();
-    if (!secretKey || !publicKey) {
+    if (!secretKey) {
       res.status(503).json({
-        error: 'Paystack keys are not configured yet. Add PAYSTACK_PUBLIC_KEY and PAYSTACK_SECRET_KEY in Settings -> Secrets.',
+        error: 'PAYSTACK_SECRET_KEY is not configured yet. Add it in Vercel Environment Variables or Settings -> Secrets.',
       });
       return;
     }
@@ -259,7 +258,7 @@ async function createServer() {
   });
 
   // Verify Paystack transaction (/transaction/verify/:reference)
-  app.post('/api/paystack/verify', requireAuth, async (req: AuthedRequest, res: Response) => {
+  app.post(['/api/paystack-verify', '/api/paystack/verify'], requireAuth, async (req: AuthedRequest, res: Response) => {
     const secretKey = getPaystackSecretKey();
     if (!secretKey) {
       res.status(503).json({ error: 'PAYSTACK_SECRET_KEY is not configured.' });
@@ -327,12 +326,20 @@ async function createServer() {
         res.status(402).json({ error: `Transaction status is "${tx.status || 'incomplete'}", not success.` });
         return;
       }
+      if (tx.currency && String(tx.currency).toUpperCase() !== 'KES') {
+        res.status(400).json({ error: `Unexpected currency "${tx.currency}". Expected KES.` });
+        return;
+      }
       if ((tx.amount || 0) < expectedSubunits) {
         res.status(400).json({ error: 'Paid amount is less than the selected package fee.' });
         return;
       }
       if (tx.metadata?.userID && tx.metadata.userID !== uid) {
         res.status(403).json({ error: 'Payment metadata user mismatch.' });
+        return;
+      }
+      if (tx.metadata?.packageType && tx.metadata.packageType !== packageType) {
+        res.status(400).json({ error: 'Payment metadata package mismatch.' });
         return;
       }
 
@@ -416,7 +423,7 @@ async function createServer() {
   });
 
   // Admin M-Pesa Payout via Paystack Transfers (Create Recipient -> Transfer)
-  app.post('/api/paystack/payout', requireAuth, requireAdmin, async (req: AuthedRequest, res: Response) => {
+  app.post(['/api/paystack-payout', '/api/paystack/payout'], requireAuth, requireAdmin, async (req: AuthedRequest, res: Response) => {
     const secretKey = getPaystackSecretKey();
     if (!secretKey) {
       res.status(503).json({

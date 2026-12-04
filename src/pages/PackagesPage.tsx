@@ -67,11 +67,10 @@ export function PackagesPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
         <div className="bg-white border border-amber-300 rounded p-4 flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
           <div className="text-[13px] text-gray-800">
-            <p className="font-semibold text-[#0A2540]">Paystack keys hazijawekwa bado</p>
+            <p className="font-semibold text-[#0A2540]">Paystack secret key haijawekwa bado</p>
             <p className="mt-0.5 text-gray-600">
-              Weka <code className="font-mono text-[12px] bg-gray-100 px-1 py-0.5 rounded">PAYSTACK_PUBLIC_KEY</code> na{' '}
-              <code className="font-mono text-[12px] bg-gray-100 px-1 py-0.5 rounded">PAYSTACK_SECRET_KEY</code> kwa{' '}
-              <strong>Settings → Secrets</strong> kuwasha malipo ya M-Pesa & Card.
+              Weka <code className="font-mono text-[12px] bg-gray-100 px-1 py-0.5 rounded">PAYSTACK_SECRET_KEY</code> kwenye{' '}
+              <strong>Vercel Environment Variables</strong> au <strong>Settings → Secrets</strong> kuwasha malipo ya M-Pesa & Card.
             </p>
           </div>
         </div>

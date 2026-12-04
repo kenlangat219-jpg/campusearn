@@ -365,7 +365,7 @@ export function AdminPage({ onNavigate }: { onNavigate: (route: AppRoute) => voi
     try {
       const idToken = await firebaseUser.getIdToken();
       setPayoutProgressText('Waiting for M-Pesa...');
-      const res = await fetch('/api/paystack/payout', {
+      const res = await fetch('/api/paystack-payout', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

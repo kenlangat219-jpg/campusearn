@@ -5,23 +5,18 @@ import { db, ensureFreshVerifiedToken, handleFirestoreError, OperationType } fro
 import { parseJsonResponse, readApiJson } from '../lib/safeJson';
 import { PACKAGE_PLANS, type PaidPackageType } from '../types';
 
-interface PaystackPopupOptions {
-  key: string;
-  email: string;
-  amount: number;
-  currency: string;
-  ref: string;
-  channels: string[];
-  metadata?: Record<string, unknown>;
-  callback: (response: { reference: string }) => void;
-  onClose: () => void;
+interface PaystackResumeCallbacks {
+  onSuccess?: (transaction: { reference?: string }) => void;
+  onCancel?: () => void;
+}
+
+interface PaystackV2Instance {
+  resumeTransaction: (accessCode: string, callbacks?: PaystackResumeCallbacks) => void;
 }
 
 declare global {
   interface Window {
-    PaystackPop?: {
-      setup: (options: PaystackPopupOptions) => { openIframe: () => void };
-    };
+    PaystackPop?: new () => PaystackV2Instance;
   }
 }
 
@@ -48,7 +43,7 @@ export function usePaystackCheckout() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/paystack/config')
+    fetch('/api/paystack-config')
       .then((res) => parseJsonResponse<Partial<PaystackStatus>>(res))
       .then(({ data }) => {
         setConfigStatus({
@@ -71,7 +66,7 @@ export function usePaystackCheckout() {
     setStep('verifying');
     await ensureFreshVerifiedToken(firebaseUser);
     const idToken = await firebaseUser.getIdToken();
-    const verifyRes = await fetch('/api/paystack/verify', {
+    const verifyRes = await fetch('/api/paystack-verify', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -160,7 +155,7 @@ export function usePaystackCheckout() {
     try {
       await ensureFreshVerifiedToken(firebaseUser);
       const idToken = await firebaseUser.getIdToken();
-      const initRes = await fetch('/api/paystack/initialize', {
+      const initRes = await fetch('/api/paystack-initialize', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -170,49 +165,39 @@ export function usePaystackCheckout() {
       });
 
       const initData = await readApiJson<{
-        publicKey?: string;
         reference?: string;
-        amountSubunits?: number;
+        access_code?: string;
         authorization_url?: string;
         error?: string;
       }>(initRes, 'Failed to initialize Paystack transaction.');
 
-      if (!initData.publicKey || !initData.reference || !initData.amountSubunits) {
+      if (!initData.reference || (!initData.access_code && !initData.authorization_url)) {
         throw new Error(initData.error || 'Failed to initialize Paystack transaction.');
       }
 
-      if (window.PaystackPop) {
-        setStep('waiting_mpesa');
-        const handler = window.PaystackPop.setup({
-          key: initData.publicKey,
-          email: firebaseUser.email || '',
-          amount: initData.amountSubunits,
-          currency: 'KES',
-          ref: initData.reference,
-          channels: ['mobile_money', 'card', 'bank'],
-          metadata: {
-            userID: firebaseUser.uid,
-            packageType,
-          },
-          callback: (response) => {
-            verifyAndActivatePackage(response.reference, packageType)
+      setStep('waiting_mpesa');
+
+      if (window.PaystackPop && initData.access_code) {
+        const popup = new window.PaystackPop();
+        popup.resumeTransaction(initData.access_code, {
+          onSuccess: (transaction) => {
+            const ref = transaction?.reference || initData.reference!;
+            verifyAndActivatePackage(ref, packageType)
               .catch((err: unknown) => {
                 setStep('failed');
                 setError(err instanceof Error ? err.message : 'Payment verification failed.');
               })
               .finally(() => setLoadingPackage(null));
           },
-          onClose: () => {
+          onCancel: () => {
             setLoadingPackage(null);
             setStep('idle');
           },
         });
-        handler.openIframe();
       } else if (initData.authorization_url) {
-        setStep('waiting_mpesa');
         window.location.assign(initData.authorization_url);
       } else {
-        throw new Error('Paystack Inline failed to load. Refresh and retry.');
+        throw new Error('Paystack checkout failed to load. Refresh and retry.');
       }
     } catch (err) {
       setStep('failed');
