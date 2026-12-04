@@ -1,0 +1,525 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered Kenyan college student account, package tier, wallet balance, and M-Pesa payout details.",
+      "type": "object",
+      "properties": {
+        "userID": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "mpesaNumber": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "campus": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "packageType": {
+          "type": "string",
+          "enum": ["none", "primary", "secondary", "premium"]
+        },
+        "packagePaidDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastPaymentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastPayoutId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "tasksCompleted": {
+          "type": "number"
+        },
+        "totalEarnings": {
+          "type": "number"
+        },
+        "balance": {
+          "type": "number"
+        },
+        "referralCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userID",
+        "name",
+        "email",
+        "phone",
+        "mpesaNumber",
+        "campus",
+        "packageType",
+        "tasksCompleted",
+        "totalEarnings",
+        "balance",
+        "referralCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Daily assigned student micro-task with proof submission and approval workflow.",
+      "type": "object",
+      "properties": {
+        "taskID": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "type": {
+          "type": "string",
+          "enum": ["survey", "social", "research", "testing", "content"]
+        },
+        "packageTier": {
+          "type": "string",
+          "enum": ["primary", "secondary", "premium"]
+        },
+        "assignedTo": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["assigned", "completed", "approved"]
+        },
+        "reward": {
+          "type": "number"
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "proofUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "proofNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "assignedDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "taskID",
+        "title",
+        "description",
+        "type",
+        "packageTier",
+        "assignedTo",
+        "status",
+        "reward",
+        "clientName",
+        "proofUrl",
+        "proofNote",
+        "assignedDate",
+        "createdAt",
+        "dueDate",
+        "updatedAt"
+      ]
+    },
+    "TaskTemplate": {
+      "title": "TaskTemplate",
+      "description": "Reusable client task brief used by the daily 6am EAT assignment engine.",
+      "type": "object",
+      "properties": {
+        "templateID": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "type": {
+          "type": "string",
+          "enum": ["survey", "social", "research", "testing", "content"]
+        },
+        "clientID": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "templateID",
+        "title",
+        "description",
+        "type",
+        "clientID",
+        "clientName",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Paystack package purchase record for Primary, Secondary, or Premium tier.",
+      "type": "object",
+      "properties": {
+        "paymentID": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userID": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "packageType": {
+          "type": "string",
+          "enum": ["primary", "secondary", "premium"]
+        },
+        "paystackReference": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128
+        },
+        "channel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "success", "failed"]
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "paymentID",
+        "userID",
+        "amount",
+        "packageType",
+        "paystackReference",
+        "channel",
+        "status",
+        "date"
+      ]
+    },
+    "Payout": {
+      "title": "Payout",
+      "description": "Student withdrawal request and Paystack M-Pesa transfer record.",
+      "type": "object",
+      "properties": {
+        "payoutID": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userID": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "mpesaNumber": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 24
+        },
+        "amount": {
+          "type": "number"
+        },
+        "taskIDs": {
+          "type": "array"
+        },
+        "paystackTransferCode": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "processing", "paid", "failed"]
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "payoutID",
+        "userID",
+        "userName",
+        "mpesaNumber",
+        "amount",
+        "taskIDs",
+        "paystackTransferCode",
+        "status",
+        "date",
+        "updatedAt"
+      ]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Paying corporate or startup client funding campus student work.",
+      "type": "object",
+      "properties": {
+        "clientID": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "company": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "contactEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "taskBudget": {
+          "type": "number"
+        },
+        "tasksRemaining": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "clientID",
+        "company",
+        "contactEmail",
+        "taskBudget",
+        "tasksRemaining",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII campus leaderboard record for top-earning students.",
+      "type": "object",
+      "properties": {
+        "userID": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "campus": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "packageType": {
+          "type": "string",
+          "enum": ["none", "primary", "secondary", "premium"]
+        },
+        "tasksCompleted": {
+          "type": "number"
+        },
+        "totalEarnings": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userID",
+        "displayName",
+        "campus",
+        "packageType",
+        "tasksCompleted",
+        "totalEarnings",
+        "updatedAt"
+      ]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Public contact and partnership inquiry submitted by students or paying clients.",
+      "type": "object",
+      "properties": {
+        "inquiryID": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "campusOrCompany": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "resolved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "inquiryID",
+        "name",
+        "email",
+        "campusOrCompany",
+        "subject",
+        "message",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile, wallet balance, and M-Pesa number (strictly owner or admin)."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Assigned student micro-tasks with proof submission and admin approval."
+    },
+    "/taskTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/TaskTemplate" },
+      "description": "Admin-managed client task briefs for daily 6am EAT task distribution."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Paystack package purchase records."
+    },
+    "/payouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/Payout" },
+      "description": "Student M-Pesa payout requests and Paystack transfer records."
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "Paying client budgets and remaining task counts."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII campus leaderboard."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Contact page submissions."
+    }
+  }
+}

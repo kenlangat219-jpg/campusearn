@@ -1,0 +1,405 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'kenlangat219@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'userID', 'name', 'email', 'phone', 'mpesaNumber', 'campus',
+        'packageType', 'tasksCompleted', 'totalEarnings', 'balance',
+        'referralCode', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userID', 'name', 'email', 'phone', 'mpesaNumber', 'campus',
+        'packageType', 'packagePaidDate', 'lastPaymentId', 'lastPayoutId',
+        'tasksCompleted', 'totalEarnings', 'balance', 'referralCode',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.userID) && data.userID == userId
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && data.phone is string && data.phone.size() <= 24
+      && data.mpesaNumber is string && data.mpesaNumber.size() <= 24
+      && data.campus is string && data.campus.size() <= 100
+      && data.packageType in ['none', 'primary', 'secondary', 'premium']
+      && (!('packagePaidDate' in data) || (data.packagePaidDate is string && data.packagePaidDate.size() <= 40))
+      && (!('lastPaymentId' in data) || isValidId(data.lastPaymentId))
+      && (!('lastPayoutId' in data) || isValidId(data.lastPayoutId))
+      && data.tasksCompleted is number && data.tasksCompleted >= 0
+      && data.totalEarnings is number && data.totalEarnings >= 0
+      && data.balance is number && data.balance >= 0
+      && data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 24
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data, taskId) {
+      return data.keys().hasAll([
+        'taskID', 'title', 'description', 'type', 'packageTier',
+        'assignedTo', 'status', 'reward', 'clientName', 'proofUrl',
+        'proofNote', 'assignedDate', 'createdAt', 'dueDate', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'taskID', 'title', 'description', 'type', 'packageTier',
+        'assignedTo', 'status', 'reward', 'clientName', 'proofUrl',
+        'proofNote', 'assignedDate', 'createdAt', 'dueDate', 'updatedAt'
+      ])
+      && isValidId(data.taskID) && data.taskID == taskId
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+      && data.description is string && data.description.size() >= 5 && data.description.size() <= 1200
+      && data.type in ['survey', 'social', 'research', 'testing', 'content']
+      && data.packageTier in ['primary', 'secondary', 'premium']
+      && isValidId(data.assignedTo)
+      && data.status in ['assigned', 'completed', 'approved']
+      && data.reward is number && data.reward >= 50 && data.reward <= 2000
+      && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120
+      && data.proofUrl is string && data.proofUrl.size() <= 500
+      && data.proofNote is string && data.proofNote.size() <= 500
+      && data.assignedDate is string && data.assignedDate.size() >= 8 && data.assignedDate.size() <= 20
+      && data.createdAt is timestamp
+      && data.dueDate is string && data.dueDate.size() <= 40
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidTaskTemplate(data, templateId) {
+      return data.keys().hasAll([
+        'templateID', 'title', 'description', 'type', 'clientID',
+        'clientName', 'active', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'templateID', 'title', 'description', 'type', 'clientID',
+        'clientName', 'active', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.templateID) && data.templateID == templateId
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+      && data.description is string && data.description.size() >= 5 && data.description.size() <= 1200
+      && data.type in ['survey', 'social', 'research', 'testing', 'content']
+      && data.clientID is string && data.clientID.size() <= 128
+      && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120
+      && data.active is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data, paymentId) {
+      return data.keys().hasAll([
+        'paymentID', 'userID', 'amount', 'packageType',
+        'paystackReference', 'channel', 'status', 'date'
+      ])
+      && data.keys().hasOnly([
+        'paymentID', 'userID', 'amount', 'packageType',
+        'paystackReference', 'channel', 'status', 'date'
+      ])
+      && isValidId(data.paymentID) && data.paymentID == paymentId
+      && isValidId(data.userID)
+      && data.packageType in ['primary', 'secondary', 'premium']
+      && data.amount is number
+      && (
+        (data.packageType == 'primary' && data.amount == 500) ||
+        (data.packageType == 'secondary' && data.amount == 1000) ||
+        (data.packageType == 'premium' && data.amount == 2000)
+      )
+      && data.paystackReference is string && data.paystackReference.size() >= 4 && data.paystackReference.size() <= 128
+      && data.channel is string && data.channel.size() >= 2 && data.channel.size() <= 40
+      && data.status in ['pending', 'success', 'failed']
+      && data.date is timestamp;
+    }
+
+    function isValidPayout(data, payoutId) {
+      return data.keys().hasAll([
+        'payoutID', 'userID', 'userName', 'mpesaNumber', 'amount',
+        'taskIDs', 'paystackTransferCode', 'status', 'date', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'payoutID', 'userID', 'userName', 'mpesaNumber', 'amount',
+        'taskIDs', 'paystackTransferCode', 'status', 'date', 'updatedAt'
+      ])
+      && isValidId(data.payoutID) && data.payoutID == payoutId
+      && isValidId(data.userID)
+      && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+      && data.mpesaNumber is string && data.mpesaNumber.size() >= 9 && data.mpesaNumber.size() <= 24
+      && data.amount is number && data.amount >= 100 && data.amount <= 100000
+      && data.taskIDs is list && data.taskIDs.size() <= 50
+      && (data.taskIDs.size() == 0 || (data.taskIDs[0] is string && data.taskIDs[0].size() <= 128))
+      && data.paystackTransferCode is string && data.paystackTransferCode.size() <= 128
+      && data.status in ['pending', 'processing', 'paid', 'failed']
+      && data.date is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidClient(data, clientId) {
+      return data.keys().hasAll([
+        'clientID', 'company', 'contactEmail', 'taskBudget',
+        'tasksRemaining', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'clientID', 'company', 'contactEmail', 'taskBudget',
+        'tasksRemaining', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.clientID) && data.clientID == clientId
+      && data.company is string && data.company.size() >= 2 && data.company.size() <= 120
+      && data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 160
+      && data.taskBudget is number && data.taskBudget >= 0
+      && data.tasksRemaining is number && data.tasksRemaining >= 0
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboard(data, userId) {
+      return data.keys().hasAll([
+        'userID', 'displayName', 'campus', 'packageType',
+        'tasksCompleted', 'totalEarnings', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userID', 'displayName', 'campus', 'packageType',
+        'tasksCompleted', 'totalEarnings', 'updatedAt'
+      ])
+      && isValidId(data.userID) && data.userID == userId
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+      && data.campus is string && data.campus.size() <= 100
+      && data.packageType in ['none', 'primary', 'secondary', 'premium']
+      && data.tasksCompleted is number && data.tasksCompleted >= 0
+      && data.totalEarnings is number && data.totalEarnings >= 0
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data, inquiryId) {
+      return data.keys().hasAll([
+        'inquiryID', 'name', 'email', 'campusOrCompany',
+        'subject', 'message', 'status', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'inquiryID', 'name', 'email', 'campusOrCompany',
+        'subject', 'message', 'status', 'createdAt'
+      ])
+      && isValidId(data.inquiryID) && data.inquiryID == inquiryId
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && data.campusOrCompany is string && data.campusOrCompany.size() <= 120
+      && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 140
+      && data.message is string && data.message.size() >= 5 && data.message.size() <= 1500
+      && data.status in ['new', 'resolved']
+      && data.createdAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if isAdmin() && isValidId(adminId);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().packageType == 'none'
+        && incoming().tasksCompleted == 0
+        && incoming().totalEarnings == 0
+        && incoming().balance == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userID == existing().userID
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'mpesaNumber', 'campus', 'updatedAt'])
+          ) ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['packageType', 'packagePaidDate', 'lastPaymentId', 'updatedAt'])
+            && incoming().packageType in ['primary', 'secondary', 'premium']
+            && ('lastPaymentId' in incoming())
+            && isValidId(incoming().lastPaymentId)
+            && getAfter(/databases/$(database)/documents/payments/$(incoming().lastPaymentId)).data.userID == userId
+            && getAfter(/databases/$(database)/documents/payments/$(incoming().lastPaymentId)).data.packageType == incoming().packageType
+            && getAfter(/databases/$(database)/documents/payments/$(incoming().lastPaymentId)).data.status == 'success'
+          ) ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'lastPayoutId', 'updatedAt'])
+            && ('lastPayoutId' in incoming())
+            && isValidId(incoming().lastPayoutId)
+            && incoming().balance < existing().balance
+            && getAfter(/databases/$(database)/documents/payouts/$(incoming().lastPayoutId)).data.userID == userId
+            && getAfter(/databases/$(database)/documents/payouts/$(incoming().lastPayoutId)).data.status == 'pending'
+            && getAfter(/databases/$(database)/documents/payouts/$(incoming().lastPayoutId)).data.amount == (existing().balance - incoming().balance)
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && (isAdmin() || (isSignedIn() && existing().assignedTo == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.assignedTo == request.auth.uid);
+      allow create: if isAdmin() && isValidId(taskId)
+        && isValidTask(incoming(), taskId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(taskId)
+        && isValidTask(incoming(), taskId)
+        && incoming().taskID == existing().taskID
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().assignedTo == request.auth.uid
+            && existing().status == 'assigned'
+            && incoming().status == 'completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'proofUrl', 'proofNote', 'updatedAt'])
+            && incoming().proofUrl.size() >= 5
+          )
+        );
+      allow delete: if isAdmin() && isValidId(taskId);
+    }
+
+    match /taskTemplates/{templateId} {
+      allow get: if isAdmin() && isValidId(templateId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(templateId)
+        && isValidTaskTemplate(incoming(), templateId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(templateId)
+        && isValidTaskTemplate(incoming(), templateId)
+        && incoming().templateID == existing().templateID
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(templateId);
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isAdmin() || (isSignedIn() && existing().userID == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userID == request.auth.uid);
+      allow create: if isVerified() && isValidId(paymentId)
+        && isValidPayment(incoming(), paymentId)
+        && incoming().userID == request.auth.uid
+        && incoming().date == request.time;
+      allow update, delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    match /payouts/{payoutId} {
+      allow get: if isValidId(payoutId) && (isAdmin() || (isSignedIn() && existing().userID == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userID == request.auth.uid);
+      allow create: if isVerified() && isValidId(payoutId)
+        && isValidPayout(incoming(), payoutId)
+        && incoming().userID == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().paystackTransferCode == ''
+        && incoming().date == request.time
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastPayoutId == payoutId
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance == (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance - incoming().amount);
+      allow update: if isAdmin() && isValidId(payoutId)
+        && isValidPayout(incoming(), payoutId)
+        && incoming().payoutID == existing().payoutID
+        && incoming().userID == existing().userID
+        && incoming().date == existing().date
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(payoutId);
+    }
+
+    match /clients/{clientId} {
+      allow get: if isAdmin() && isValidId(clientId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(clientId)
+        && isValidClient(incoming(), clientId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(clientId)
+        && isValidClient(incoming(), clientId)
+        && incoming().clientID == existing().clientID
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(clientId);
+    }
+
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if true;
+      allow create: if isVerified() && isValidId(userId)
+        && isValidLeaderboard(incoming(), userId)
+        && incoming().userID == request.auth.uid
+        && incoming().packageType == 'none'
+        && incoming().tasksCompleted == 0
+        && incoming().totalEarnings == 0
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId)
+        && isValidLeaderboard(incoming(), userId)
+        && incoming().userID == existing().userID
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'campus', 'updatedAt'])
+          ) ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['packageType', 'updatedAt'])
+            && incoming().packageType in ['primary', 'secondary', 'premium']
+            && getAfter(/databases/$(database)/documents/users/$(userId)).data.packageType == incoming().packageType
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /inquiries/{inquiryId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(inquiryId)
+        && isValidInquiry(incoming(), inquiryId)
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(inquiryId)
+        && isValidInquiry(incoming(), inquiryId)
+        && incoming().inquiryID == existing().inquiryID
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+  }
+}
